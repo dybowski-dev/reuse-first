@@ -41,8 +41,9 @@ removes it again, and `--dir FOLDER` copies the skills for any other agent that 
 | Codex, Copilot CLI, Antigravity | tested | not tested yet | not enforced |
 | Cursor | not tested yet | not tested yet | not enforced |
 
-Tested on Linux. The guard blocks writes, installs and running downloaded code while the research agent works. Where it
-isn't enforced, the agent is only told not to do these things.
+These were tried on Linux. On macOS and Windows only the automated tests have run. The guard blocks writes, installs and
+running downloaded code while the research agent works. Where it isn't enforced, the agent is only told not to do these
+things.
 
 The [install check](#before-a-package-is-installed) has been tested in Claude Code only. It isn't active in OpenCode, Cursor
 or folders filled with `--dir`, because only the skills are copied there.
