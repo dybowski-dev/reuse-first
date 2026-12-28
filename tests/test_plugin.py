@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from conftest import bare_env
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,7 +132,7 @@ def test_session_start_mentions_saved_decisions(tmp_path):
     (tmp_path / ".git").mkdir()
     (base / "x.json").write_text(json.dumps({"feature_id": "x", "decision": "BUILD_FROM_SCRATCH", "status": "FINAL"}))
     (base / "broken.json").write_text("{")
-    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
+    env = bare_env(HOME=str(tmp_path))
     r = subprocess.run([sys.executable, "-I", str(POLICY_HOOK)], input="{}", capture_output=True, text=True,
                        env=env, cwd=tmp_path)
     text = json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
@@ -146,7 +147,7 @@ def test_session_start_mentions_saved_decisions(tmp_path):
 
 @pytest.mark.parametrize("value", ["off", "0", "false", "OFF"])
 def test_session_policy_hook_can_be_turned_off(value):
-    r = run(POLICY_HOOK, {}, env={"REUSE_FIRST_POLICY": value, "PATH": "/usr/bin:/bin"})
+    r = run(POLICY_HOOK, {}, env=bare_env(REUSE_FIRST_POLICY=value))
     assert r.returncode == 0 and r.stdout == ""
 
 

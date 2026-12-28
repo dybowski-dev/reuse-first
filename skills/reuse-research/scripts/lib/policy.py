@@ -144,7 +144,7 @@ def candidate_paths(explicit: str | None) -> list[Path]:
     root = _project_root()
     if root:
         paths.append(root / ".claude" / "config" / "reuse-policy.yaml")
-    paths.append(Path.home() / ".claude" / "config" / "reuse-policy.yaml")
+    paths.append(Path(os.path.expanduser("~")) / ".claude" / "config" / "reuse-policy.yaml")
     paths.append(SKILL_DIR / "config" / "reuse-policy.yaml")
     return paths
 
@@ -153,7 +153,7 @@ def load_policy(explicit: str | None = None) -> tuple[dict, str | None]:
     """Return (policy, path_used). Missing explicit path is an error; others fall through."""
     for path in candidate_paths(explicit):
         if path.is_file():
-            return _merge(DEFAULTS, _load_text(path.read_text())), str(path)
+            return _merge(DEFAULTS, _load_text(path.read_text(encoding="utf-8"))), str(path)
         if explicit or os.environ.get("REUSE_POLICY"):
             raise PolicyError(f"policy file not found: {path}")
     return copy.deepcopy(DEFAULTS), None

@@ -114,7 +114,7 @@ def test_external_draft_needs_a_candidate(project, capsys):
 def test_existing_projects_keep_their_folder(project, capsys):
     (project / ".claude" / "reuse-decisions").mkdir(parents=True)
     assert draft() == 0
-    assert "/.claude/reuse-decisions/" in json.loads(capsys.readouterr().out)["draft"]
+    assert "/.claude/reuse-decisions/" in json.loads(capsys.readouterr().out)["draft"].replace("\\", "/")
 
 
 def test_report_reads_only_decision_records(project, capsys):

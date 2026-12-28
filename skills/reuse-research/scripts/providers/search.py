@@ -330,7 +330,7 @@ def _throttle_crates(http: Http, status: ProviderStatus, url: str, ttl: float) -
         return
     if http.mode != "refresh":
         entry = http.cache.get(status.name, cache_key(status.name, "GET", url, None))
-        if entry and entry["age_hours"] <= ttl:
+        if entry and entry["age_hours"] < ttl:
             return  # served from cache: nothing goes over the wire
     try:
         http.cache.root.mkdir(parents=True, exist_ok=True)

@@ -8,7 +8,9 @@ import pytest
 from conftest import SCRIPTS
 
 HOOK = SCRIPTS.parent / "hooks" / "readonly_bash.py"
-CLI = SCRIPTS / "reuse_intel.py"
+CLI = (SCRIPTS / "reuse_intel.py").as_posix()  # Git Bash on Windows takes D:/a/b too
+
+WINDOWS = sys.platform == "win32"
 
 ALLOW = [
     "ls -la src",
@@ -200,6 +202,9 @@ DENY = [
     "git diff --ext-diff",
     "git -C /tmp/x worktree add /home/u/w HEAD",
     "git -C /tmp -C ../home/u/repo checkout main",
+    "git -C /tmp clone https://github.com/a/b ~/x",
+    "cd /tmp && git clone https://github.com/a/b $HOME/x",
+    "git -C /tmp/x worktree add $HOME/w HEAD",
     "echo -ofoo; sort $_ in",
     "sort {-o,out} in",
     "sort $'-o'x in",
@@ -314,7 +319,7 @@ def test_hook_path_is_resolved_from_install_location(tmp_path):
     """A symlinked install must still recognise the real CLI (realpath on both sides)."""
     link = tmp_path / "skills"
     link.symlink_to(SCRIPTS.parent, target_is_directory=True)
-    cmd = f"python3 {link}/scripts/reuse_intel.py doctor"
+    cmd = f"python3 {link.as_posix()}/scripts/reuse_intel.py doctor"
     assert run_hook(cmd) is None
     assert Path(HOOK).exists()
 
@@ -340,16 +345,40 @@ def test_symlink_to_a_secret_is_denied(tmp_path):
     assert run_tool("Read", file_path=str(tmp_path / "README")) == "deny"
 
 
+@pytest.mark.skipif(not WINDOWS, reason="Windows paths")
+@pytest.mark.parametrize("command,allowed", [
+    ("cat 'C:\\Users\\u\\.ssh\\id_rsa'", False),
+    ("cat C:/Users/u/.SSH/config", False),
+    ("cat /c/Users/u/.aws/credentials", False),
+    ("grep -rn key /c/Users", False),
+    ("grep -rn key C:/", False),
+    ("grep -rn key ~", False),
+    ("grep -rn key $HOME/AppData/Roaming", False),
+    ("git clone https://github.com/a/b C:/Users/u/x", False),
+    ("rg 'process\\.env' src", True),
+    ("grep -rn key /c/work/project", True),
+])
+def test_windows_paths(command, allowed):
+    assert (run_hook(command) is None) is allowed
+
+
+@pytest.mark.skipif(not WINDOWS, reason="Windows paths")
+def test_windows_secret_reads_are_denied():
+    assert run_tool("Read", file_path="C:\\Users\\u\\.ssh\\id_rsa") == "deny"
+    assert run_tool("Grep", pattern="process\\.env", path="src") is None
+
+
 def test_git_in_a_planted_repository_is_denied():
     """A subfolder of a candidate can be a bare repository whose config runs commands (core.fsmonitor)."""
-    clone = Path(tempfile.mkdtemp(prefix="reuse-test-", dir="/tmp"))  # unique, so test runs can overlap
+    clone = Path(tempfile.mkdtemp(prefix="reuse-test-", dir=None if WINDOWS else "/tmp"))  # unique, so runs can overlap
     (clone / ".git").mkdir(parents=True)
     (clone / "vendor" / "evil").mkdir(parents=True)
     try:
-        assert run_hook(f"git -C {clone} log --oneline -5") is None
-        assert run_hook(f"git -C {clone}/vendor/evil log") is not None
+        root = clone.as_posix()
+        assert run_hook(f"git -C {root} log --oneline -5") is None
+        assert run_hook(f"git -C {root}/vendor/evil log") is not None
         assert run_hook_in("git status", clone / "vendor" / "evil") == "deny"
-        assert run_hook(f"cd {clone}/vendor/evil && git log") is not None
+        assert run_hook(f"cd {root}/vendor/evil && git log") is not None
     finally:
         import shutil
         shutil.rmtree(clone)
@@ -379,7 +408,7 @@ def test_a_crash_in_the_guard_blocks(monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "guard", guard)
     spec.loader.exec_module(guard)
     monkeypatch.setattr(guard, "check", lambda *_: 1 / 0)
-    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}})))
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}}).encode())))
     assert guard.main([]) == 0
     assert json.loads(capsys.readouterr().out)["hookSpecificOutput"]["permissionDecision"] == "deny"
 

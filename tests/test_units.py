@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import SCRIPTS
+from conftest import SCRIPTS, bare_env
 from hypothesis import given
 from hypothesis import strategies as st
 from lib import cvss, decision, identity, policy
@@ -247,7 +247,7 @@ def test_cli_validate_decision(tmp_path):
 
 
 def test_cli_offline_empty_cache_is_degraded_not_fatal(tmp_path):
-    env = {"REUSE_INTEL_CACHE_DIR": str(tmp_path), "PATH": "/usr/bin:/bin"}
+    env = bare_env(REUSE_INTEL_CACHE_DIR=str(tmp_path))
     r = cli("--offline", "package-audit", "npm:left-pad@1.3.0", env=env)
     assert r.returncode == 0, r.stderr
     doc = json.loads(r.stdout)
@@ -255,14 +255,14 @@ def test_cli_offline_empty_cache_is_degraded_not_fatal(tmp_path):
 
 
 def test_cli_no_token_leak(tmp_path):
-    env = {"REUSE_INTEL_CACHE_DIR": str(tmp_path), "GITHUB_TOKEN": "ghp_SHOULDNOTAPPEAR123", "PATH": "/usr/bin:/bin"}
+    env = bare_env(REUSE_INTEL_CACHE_DIR=str(tmp_path), GITHUB_TOKEN="ghp_SHOULDNOTAPPEAR123")
     r = cli("--offline", "doctor", env=env)
     assert "SHOULDNOTAPPEAR" not in r.stdout + r.stderr
     assert json.loads(r.stdout)["facts"]["auth"]["github_token_present"] is True
 
 
 def test_cli_compact_format(tmp_path):
-    env = {"REUSE_INTEL_CACHE_DIR": str(tmp_path), "PATH": "/usr/bin:/bin"}
+    env = bare_env(REUSE_INTEL_CACHE_DIR=str(tmp_path))
     r = cli("--offline", "repo-audit", "psf/requests", "--format", "compact", env=env)
     assert r.returncode == 0
     json.loads(r.stdout)
@@ -273,7 +273,7 @@ def test_batch_isolates_item_errors(tmp_path):
     inp = tmp_path / "c.json"
     inp.write_text(json.dumps({"candidates": ["npm:left-pad@1.3.0", {"type": "package", "id": "npm:bad@^1"},
                                              "psf/requests"]}))
-    env = {"REUSE_INTEL_CACHE_DIR": str(tmp_path / "c"), "PATH": "/usr/bin:/bin"}
+    env = bare_env(REUSE_INTEL_CACHE_DIR=str(tmp_path / "c"))
     r = cli("--offline", "audit-batch", "--input", str(inp), env=env)
     assert r.returncode == 0, r.stderr
     items = json.loads(r.stdout)["results"]

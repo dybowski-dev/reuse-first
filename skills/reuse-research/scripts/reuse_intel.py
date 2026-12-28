@@ -135,7 +135,7 @@ def read_json(path: str):
     """`-` reads stdin, so the read-only agent can pass JSON through a quoted heredoc without writing files."""
     if path == "-":
         return json.load(sys.stdin)
-    with open(path) as fh:
+    with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 
 
@@ -158,7 +158,7 @@ def _prepare_dir(base: str) -> None:
     os.makedirs(base, exist_ok=True)
     ignore = os.path.join(base, ".gitignore")
     if not os.path.exists(ignore):  # untracked by default; delete this file to track records
-        with open(ignore, "w") as fh:
+        with open(ignore, "w", encoding="utf-8") as fh:
             fh.write("# Reuse decision records are untracked by default. Delete this file to version them.\n*\n")
 
 
@@ -173,7 +173,7 @@ def _bare(rec: dict) -> dict:
 
 def _write(path: str, rec: dict) -> None:
     tmp = path + ".tmp"
-    with open(tmp, "w") as fh:
+    with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(rec, fh, indent=2, sort_keys=False)
         fh.write("\n")
     os.replace(tmp, path)
@@ -210,7 +210,7 @@ def cmd_save_decision(policy: dict, rec, directory: str | None) -> tuple[dict, i
     target = os.path.join(base, f"{fid}.json")
     superseded = None
     if os.path.exists(target):
-        with open(target) as fh:
+        with open(target, encoding="utf-8") as fh:
             try:
                 old = json.load(fh)
             except ValueError:
@@ -586,4 +586,7 @@ def _fail(args, kind: str, message: str, code: int) -> int:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdin, sys.stdout):
+        if stream:
+            stream.reconfigure(encoding="utf-8")  # Windows would use the local code page
     sys.exit(main())

@@ -118,7 +118,7 @@ class Http:
     def _request(self, provider, endpoint, method, url, body, ttl_hours, headers, parse_json) -> Response:
         key = cache_key(provider.name, method, url, body)
         entry = self.cache.get(provider.name, key) if self.mode != "refresh" else None
-        if entry and entry["age_hours"] <= ttl_hours:
+        if entry and entry["age_hours"] < ttl_hours:
             resp = self._from_entry(entry, False, parse_json)
             provider.record(endpoint, True, from_cache=True, http_status=resp.status, fetched_at=resp.fetched_at)
             return resp

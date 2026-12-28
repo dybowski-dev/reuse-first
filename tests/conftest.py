@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -10,6 +11,17 @@ sys.path.insert(0, str(SCRIPTS))
 from lib.cache import Cache  # noqa: E402
 from lib.http import Http  # noqa: E402
 from lib.policy import load_policy  # noqa: E402
+
+
+
+def bare_env(**extra):
+    """An environment with nothing of the user's in it, except what Python itself needs on Windows."""
+    keep = {k: os.environ[k] for k in ("SYSTEMROOT", "PATH", "TEMP", "USERPROFILE") if k in os.environ}
+    env = keep if sys.platform == "win32" else {"PATH": "/usr/bin:/bin"}
+    if "HOME" in extra:
+        env["USERPROFILE"] = extra["HOME"]
+    return {**env, **extra}
+
 
 NOW_EPOCH = 1_800_000_000  # fixed clock for cache ages
 

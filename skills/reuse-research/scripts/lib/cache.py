@@ -22,7 +22,7 @@ def default_cache_dir() -> Path:
     env = os.environ.get("REUSE_INTEL_CACHE_DIR")
     if env:
         return Path(env)
-    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     return Path(base) / "reuse-intel"
 
 
@@ -44,7 +44,7 @@ class Cache:
         """Return the stored entry plus ``age_hours``; ``None`` if absent/corrupt."""
         path = self._path(provider, key)
         try:
-            entry = json.loads(path.read_text())
+            entry = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
         entry["age_hours"] = (self.clock() - entry.get("stored_epoch", 0)) / 3600.0
@@ -65,7 +65,7 @@ class Cache:
                 "headers": {k: v for k, v in (headers or {}).items() if k in KEPT_HEADERS},
             }
             fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-            with os.fdopen(fd, "w") as fh:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(entry, fh)
             os.replace(tmp, path)
         except OSError:

@@ -143,15 +143,43 @@ OPS = sorted([";;", "&&", "||", "|&", ";", "&", "|", "(", ")", "<<<", "<<-", "<<
               ">|", ">", "&>>", "&>"], key=len, reverse=True)
 BRACE = re.compile(r"\{[^{}\0]*(,|\.\.)[^{}\0]*\}")
 GLOB = re.compile(r"[*?[]")
-# Path-prefix check for where clones may land; no temp file is created here.
-TMP_PREFIXES = ("/tmp/", os.path.realpath(os.environ.get("TMPDIR", "/tmp")) + "/")  # noqa: S108
+WINDOWS = os.name == "nt"
+if WINDOWS:
+    os.environ.setdefault("HOME", os.path.expanduser("~"))  # Git Bash sets it for the command
+
+
+def _native(path: str) -> str:
+    """On Windows the commands run in Git Bash, where /c/x is C:/x and /tmp is the user's temporary folder."""
+    if not WINDOWS:
+        return path
+    path = path.replace("\\", "/")
+    if re.match(r"/[A-Za-z](/|$)", path):
+        return f"{path[1]}:/{path[3:]}"
+    if re.match(r"/tmp(/|$)", path):  # noqa: S108
+        return os.environ.get("TEMP", "C:/Windows/Temp").replace("\\", "/") + path[4:]
+    return path
+
+
+def _norm(path: str) -> str:
+    """One spelling per path, for comparing: on Windows lower case with forward slashes."""
+    return os.path.normcase(path).replace("\\", "/") if WINDOWS else path
+
+
+def _real(path: str) -> str:
+    return _norm(os.path.realpath(path))
+
+
+# Path-prefix check for where clones may land; no temp file is created here. /tmp is a link on macOS.
+TMP_PREFIXES = tuple(_real(_native(p)) + "/" for p in ("/tmp", os.environ.get("TMPDIR") or "/tmp"))  # noqa: S108
 
 # Research never needs credentials; refusing them blunts prompt-injection exfiltration.
 SECRET_PATH = re.compile(r"(^|/)(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.password-store|secrets?)(/|$)|"
                          r"(^|/)\.(env|netrc|npmrc|pypirc|git-credentials)(\.[\w.-]+)?$|(^|/)[\w.-]+\.env$|"
                          r"(^|/)(id_(rsa|dsa|ecdsa|ed25519)[^/]*|credentials(\.json)?|secrets?\.(ya?ml|json|toml)|"
                          r"hosts\.yml|\.credentials\.json)$|\.(pem|key|p12|pfx|kdbx)$|"
-                         r"^/proc/(self|thread-self|\d+)/(environ|cmdline|mem)$")
+                         r"^/proc/(self|thread-self|\d+)/(environ|cmdline|mem)$",
+                         # .SSH and .ssh are the same folder on Windows and usually on macOS
+                         re.IGNORECASE if WINDOWS or sys.platform == "darwin" else 0)
 
 
 class Deny(Exception):
@@ -173,7 +201,7 @@ def leading_vars(cmd: str, base: str) -> tuple[dict[str, str], str]:
     while True:
         m = LEADING_CD.match(cmd)
         if m:
-            folder = os.path.expanduser(m.group(1))
+            folder = _native(os.path.expanduser(m.group(1)))
             # After a failed `cd X &&` the assignments would not run, so the folder has to be there.
             if not (os.path.isabs(folder) and os.path.isdir(folder) and os.access(folder, os.X_OK)):
                 return found, cds + cmd
@@ -186,10 +214,10 @@ def leading_vars(cmd: str, base: str) -> tuple[dict[str, str], str]:
         name, dq, sq, bare = m.groups()
         value = sq or dq or bare or ""
         if sq is None:
-            known = {**{k: os.environ[k] for k in ALLOWED_VARS if k in os.environ}, "PWD": base, **found}
+            known = {**{k: _native(os.environ[k]) for k in ALLOWED_VARS if k in os.environ}, "PWD": base, **found}
             value = re.sub(_VREF, lambda ref, known=known: known.get(ref.group().strip("${}"), "$"), value)
         if bare and bare.startswith("~"):
-            value = os.path.expanduser("~") + value[1:]
+            value = _native(os.path.expanduser("~")) + value[1:]
         if value and not SAFE_VALUE.fullmatch(value):
             return found, cds + cmd
         found[name] = value
@@ -339,12 +367,12 @@ def lex(cmd: str, local: dict[str, str] | None = None) -> tuple[list[Tok], str |
 
 
 def under_tmp(path: str) -> bool:
-    real = os.path.realpath(os.path.expanduser(os.path.expandvars(path)))
+    real = _real(_expand(path))
     return any((real + "/").startswith(p) for p in TMP_PREFIXES)
 
 
 def _expand(word: str) -> str:
-    return os.path.expanduser(os.path.expandvars(word))
+    return _native(os.path.expanduser(os.path.expandvars(word)))
 
 
 def check_secret(word: str, base: str | None = None, shadow: str | None = None) -> None:
@@ -359,6 +387,9 @@ def check_secret(word: str, base: str | None = None, shadow: str | None = None) 
         if not part:
             continue
         p = _expand(part)
+        if WINDOWS and "\\" in part and not re.match(r"[~$]|[A-Za-z]:|\\\\", part) and \
+                not os.path.lexists(os.path.join(base or ".", p)):
+            p = part  # a search pattern such as process\.env, not a path
         if SECRET_PATH.search(p):
             raise Deny(f"{word} looks like a credential or secret file; research does not read secrets")
         if base is None:
@@ -367,8 +398,8 @@ def check_secret(word: str, base: str | None = None, shadow: str | None = None) 
         targets = glob.glob(full)[:256] if k == 0 and shadow and GLOB.search(shadow) else [full]
         for t in targets:
             if os.path.islink(t) or os.path.lexists(t):
-                real = os.path.realpath(t)
-                if real != os.path.abspath(t) and SECRET_PATH.search(real):
+                real = _real(t)
+                if real != _norm(os.path.abspath(t)) and SECRET_PATH.search(real):
                     raise Deny(f"{word} resolves to {real}, a credential or secret file; research does not read "
                                "secrets")
 
@@ -417,11 +448,13 @@ def parse_opts(cmd: str, args: list[str], sp: Spec) -> list[str]:
 
 def _broad_search_root(path: str, base: str) -> bool:
     """A recursive search of $HOME, one of its ancestors or its config folders would read credential files."""
-    real = os.path.realpath(os.path.join(base, _expand(path)))
-    home = os.path.realpath(os.path.expanduser("~"))
-    if real == "/" or (home + "/").startswith(real.rstrip("/") + "/"):
+    real = _real(os.path.join(base, _expand(path)))
+    home = _real(os.path.expanduser("~"))
+    if re.fullmatch(r"([a-z]:)?/", real) or (home + "/").startswith(real.rstrip("/") + "/"):
         return True
-    return any(real == os.path.join(home, d) for d in (".config", ".local", ".local/share", ".cache"))
+    return any(real == f"{home}/{d}" for d in (".config", ".local", ".local/share", ".cache", "Library",
+                                               "Library/Application Support", "appdata", "appdata/local",
+                                               "appdata/roaming"))
 
 
 def check_find(args: list[str]) -> None:
@@ -496,7 +529,7 @@ def check_git(args: list[str], base: str) -> None:
             raise Deny(f"git {sub} is allowed only with `git -C /tmp/<checkout>`")
         if sub == "worktree":
             pos = [a for a in rest[1:] if not a.startswith("-")]
-            if rest[:1] == ["list"] or (rest[:1] == ["add"] and pos and under_tmp(os.path.join(cwd, pos[0]))):
+            if rest[:1] == ["list"] or (rest[:1] == ["add"] and pos and under_tmp(os.path.join(cwd, _expand(pos[0])))):
                 return
             raise Deny("git worktree is allowed only as `list` or `add /tmp/<path> <commit>`")
         return
@@ -505,7 +538,7 @@ def check_git(args: list[str], base: str) -> None:
 
 def _check_clone(rest: list[str], cwd: str) -> None:
     pos = parse_opts("git clone", rest, GIT_CLONE)
-    if len(pos) != 2 or not under_tmp(os.path.join(cwd, pos[1])):
+    if len(pos) != 2 or not under_tmp(os.path.join(cwd, _expand(pos[1]))):
         raise Deny("git clone is allowed only as `git clone [--depth N] https://... /tmp/<dest>` (pin a commit after)")
     if not pos[0].startswith("https://"):
         raise Deny("git clone is allowed only from an https:// URL")
@@ -525,7 +558,7 @@ def check_gh(args: list[str]) -> None:
 
 def check_python(args: list[str]) -> None:
     rest = [a for a in args if a != "-I"]
-    if not rest or os.path.realpath(_expand(rest[0])) != AUDIT_CLI:
+    if not rest or _real(_expand(rest[0])) != _norm(AUDIT_CLI):
         raise Deny("python is allowed only to run the reuse_intel.py audit CLI shipped with this skill")
     for a in rest[1:]:
         if a == "--dir" or a.startswith("--dir="):
@@ -692,7 +725,7 @@ def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     only_agent = argv[1] if len(argv) >= 2 and argv[0] == "--only-agent" else None
     try:
-        event = json.load(sys.stdin)
+        event = json.loads(sys.stdin.buffer.read())
     except ValueError:
         event = {}
     if not isinstance(event, dict):
