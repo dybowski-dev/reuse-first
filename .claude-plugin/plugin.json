@@ -1,0 +1,21 @@
+{
+  "name": "reuse-first",
+  "version": "2.0.0",
+  "description": "Makes your coding agent check what already exists before it builds something new. It looks in your own code first, then at packages and GitHub projects, checks licence, known vulnerabilities and upkeep, and saves the decision.",
+  "author": {
+    "name": "dybowski-dev",
+    "url": "https://github.com/dybowski-dev"
+  },
+  "homepage": "https://github.com/dybowski-dev/reuse-first",
+  "repository": "https://github.com/dybowski-dev/reuse-first",
+  "license": "MIT",
+  "keywords": [
+    "reuse",
+    "dependencies",
+    "supply-chain",
+    "security",
+    "research",
+    "osv",
+    "scorecard"
+  ]
+}

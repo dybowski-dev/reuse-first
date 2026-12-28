@@ -1,0 +1,25 @@
+name: Something doesn't work
+description: A wrong answer, an error, or a check that ran when it shouldn't (or didn't when it should)
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The command or request you used, what you expected, and what you got. Remove private names and paths.
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: [Claude Code, Codex, Copilot CLI, Antigravity, Cursor, OpenCode, Other, None (command line)]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: reuse-first, the agent, Python, and your operating system
+      placeholder: reuse-first 2.0.0, Claude Code 2.1, Python 3.14, macOS 26
+    validations:
+      required: true

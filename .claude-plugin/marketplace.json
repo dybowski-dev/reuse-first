@@ -1,0 +1,15 @@
+{
+  "name": "reuse-first",
+  "description": "Checks what already exists before your coding agent builds something new.",
+  "owner": {
+    "name": "dybowski-dev",
+    "url": "https://github.com/dybowski-dev"
+  },
+  "plugins": [
+    {
+      "name": "reuse-first",
+      "source": "./",
+      "description": "Makes your coding agent check what already exists before it builds something new. It looks in your own code first, then at packages and GitHub projects, checks licence, known vulnerabilities and upkeep, and saves the decision."
+    }
+  ]
+}

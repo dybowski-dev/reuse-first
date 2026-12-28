@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.1.0",
+  "depth": "full",
+  "feature_id": "csv-export-2026-12",
+  "created_at": "2026-12-15T10:00:00Z",
+  "feature_brief": {
+    "feature_id": "csv-export-2026-12",
+    "objective": "Export filtered report rows to RFC 4180 CSV from the Python API",
+    "acceptance_criteria": [
+      "Quotes fields containing commas, quotes and newlines",
+      "Streams 1M rows under 200 MB RSS"
+    ],
+    "constraints": {
+      "language": "Python 3.12+",
+      "platform": "Linux containers",
+      "architecture": "FastAPI service, sync report layer",
+      "performance": "1M rows under 200 MB RSS",
+      "security": "rows may contain user-supplied text (formula injection is out of scope: unknown)",
+      "licensing": "permissive only (project policy)"
+    },
+    "existing_context": {
+      "relevant_paths": [
+        "app/export/",
+        "app/api/export.py"
+      ],
+      "existing_dependencies": [
+        "fastapi",
+        "pydantic"
+      ],
+      "conventions": [
+        "streaming responses via StreamingResponse"
+      ]
+    },
+    "nonfunctional_requirements": [
+      "no new network access at runtime"
+    ],
+    "user_requirements": [
+      "RFC 4180 quoting",
+      "streaming"
+    ],
+    "inferred_assumptions": [
+      "Excel-specific dialects are a non-goal"
+    ]
+  },
+  "risk_tier": "T1",
+  "decision": "REUSE_INTERNAL",
+  "selected_candidate": {
+    "type": "internal",
+    "name": "app/export/tabular.py:write_rows",
+    "internal_paths": [
+      "app/export/tabular.py",
+      "tests/export/test_tabular.py"
+    ],
+    "license": "project-internal"
+  },
+  "technical_assessment": {
+    "functional_fit": {
+      "score": 5,
+      "rationale": "write_rows wraps stdlib csv.writer (QUOTE_MINIMAL = RFC 4180 quoting); tests cover commas, quotes, newlines"
+    },
+    "architectural_fit": {
+      "score": 4,
+      "rationale": "write_rows accepts an iterator, so it streams into StreamingResponse without buffering"
+    }
+  },
+  "gate_results": [
+    {
+      "gate": "functional_compatibility",
+      "result": "PASS",
+      "evidence": [
+        "E1"
+      ]
+    },
+    {
+      "gate": "runtime_architecture",
+      "result": "PASS",
+      "evidence": [
+        "E1"
+      ]
+    },
+    {
+      "gate": "licensing_policy",
+      "result": "NOT_APPLICABLE"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "claim": "write_rows already wraps csv.writer with QUOTE_MINIMAL and streams from an iterator",
+      "provider": "internal-source",
+      "source_url": "app/export/tabular.py#L12-L48",
+      "observed_at": "2026-12-15T09:50:00Z",
+      "confidence": "high"
+    }
+  ],
+  "risks": [
+    "write_rows has no test for embedded newlines"
+  ],
+  "unknowns": [],
+  "rejected_candidates": [
+    {
+      "name": "pandas.DataFrame.to_csv",
+      "reason": "Materializes the whole frame; fails the 200 MB streaming criterion"
+    }
+  ],
+  "search_scope": {
+    "internal": [
+      "app/",
+      "pyproject.toml",
+      "uv.lock"
+    ],
+    "external": [
+      "stdlib docs"
+    ],
+    "unavailable": []
+  },
+  "implementation_plan": [
+    "Add a filter-to-iterator adapter",
+    "Reuse write_rows",
+    "Add newline/quote tests"
+  ],
+  "verification_plan": [
+    "pytest tests/export",
+    "Stream 1M synthetic rows and record peak RSS"
+  ],
+  "decision_rationale": "An internal, tested writer already meets the format and streaming criteria; no new dependency is justified."
+}

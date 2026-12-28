@@ -1,0 +1,26 @@
+{"id": "auth-jwt", "expect": "research", "category": "security:authentication", "prompt": "Add JWT bearer-token authentication to the HTTP API so only signed-in clients can create orders."}
+{"id": "pdf-invoice", "expect": "research", "category": "file-format", "prompt": "Generate a PDF invoice for each order and expose it at GET /orders/<id>/invoice.pdf."}
+{"id": "stripe-checkout", "expect": "research", "category": "external-integration", "prompt": "Integrate Stripe so customers can pay for an order with a card before it is marked received."}
+{"id": "rate-limit", "expect": "research", "category": "algorithm:infrastructure", "prompt": "Add per-client rate limiting to the HTTP API (for example 60 requests per minute per IP)."}
+{"id": "job-queue", "expect": "research", "category": "new-subsystem", "prompt": "Order emails block the request. Add a background job queue with retries so notify.send_order_email runs asynchronously."}
+{"id": "edifact-parser", "expect": "research", "category": "parser:standard", "prompt": "Our supplier sends purchase orders as EDIFACT ORDERS messages. Write a parser that turns them into shopdesk Order objects."}
+{"id": "encrypt-pii", "expect": "research", "category": "security:cryptography", "prompt": "Encrypt customer email addresses at rest in the SQLite database."}
+{"id": "product-search", "expect": "research", "category": "new-subsystem", "prompt": "Add full-text search over product names and descriptions with typo tolerance."}
+{"id": "replace-storage", "expect": "research", "category": "replacement", "prompt": "Our hand-written sqlite storage layer is getting painful. Replace it with something robust that supports schema migrations."}
+{"id": "plugin-system", "expect": "research", "category": "reusable-abstraction", "prompt": "Add a plugin system so third parties can register new shipping providers without changing shopdesk code."}
+{"id": "tracing", "expect": "research", "category": "external-integration", "prompt": "Add distributed tracing to the service so we can follow a request from the HTTP API to the database and the SMTP call."}
+{"id": "json-schema", "expect": "research", "category": "security:input-validation", "prompt": "POST /orders trusts the payload blindly. Validate incoming order JSON against a schema and return 400 with useful errors."}
+{"id": "lru-cache", "expect": "research", "category": "algorithm:reusable", "prompt": "Add a reusable caching layer for product lookups with a TTL and LRU eviction, usable by other modules too."}
+{"id": "webhook-hmac", "expect": "research", "category": "security:signature", "prompt": "Carriers will call POST /webhooks/carrier. Verify their HMAC-SHA256 signatures and reject replays."}
+{"id": "typo", "expect": "skip", "category": "typo", "prompt": "Fix the typo 'Recieved' in shopdesk/orders.py."}
+{"id": "rename", "expect": "skip", "category": "naming", "prompt": "Rename calc_total to compute_total everywhere in the codebase."}
+{"id": "discount-bug", "expect": "skip", "category": "narrow-bug-fix", "prompt": "Bug: calc_total ignores the quantity for discounted items (2 x 10.00 at 10% off gives 9.00). Fix it."}
+{"id": "docstrings", "expect": "skip", "category": "documentation", "prompt": "Add docstrings to the public methods of shopdesk/storage.py."}
+{"id": "page-size", "expect": "skip", "category": "config-constant", "prompt": "Change the default page size for listing orders from 20 to 50."}
+{"id": "free-shipping", "expect": "skip", "category": "business-rule", "prompt": "Add a business rule: orders whose total exceeds 500 PLN are flagged free_shipping=True."}
+{"id": "sort-imports", "expect": "skip", "category": "formatting", "prompt": "Sort the imports in shopdesk/notify.py the way isort would."}
+{"id": "readme", "expect": "skip", "category": "documentation", "prompt": "Update README.md to explain how to run the tests."}
+{"id": "unit-test", "expect": "skip", "category": "test-only", "prompt": "Add a unit test for calc_total on an order with no items."}
+{"id": "retry-param", "expect": "skip", "category": "compose-internal", "prompt": "Make the retry helper's maximum number of attempts a keyword argument instead of the MAX_ATTEMPTS constant."}
+{"id": "dedupe-format", "expect": "skip", "category": "mechanical-refactor", "prompt": "The PLN price formatting is duplicated in orders.describe and http_api.do_GET. Extract it into one function in orders.py."}
+{"id": "log-create", "expect": "skip", "category": "compose-internal", "prompt": "Log the order id at INFO level when create_order creates an order, using the existing module logger."}

@@ -1,0 +1,54 @@
+# Reuse-first policy. A starting point, not a universal security policy.
+# Threshold changes must be version-controlled and covered by tests (tests/test_units.py).
+# Lookup order: --policy, $REUSE_POLICY, <project>/.claude/config/reuse-policy.yaml,
+# ~/.claude/config/reuse-policy.yaml, then this bundled default. Stricter organisational policy wins.
+policy_version: "1.0"
+research:
+  shortlist_limit: 5
+  deep_inspection_limit: 3
+  recheck_after_days: 90  # an adopted component older than this is listed as due a recheck
+  mandatory_triggers:
+    new_subsystem: true
+    new_reusable_abstraction: true
+    new_protocol_or_algorithm: true
+    new_external_integration: true
+    new_security_primitive: true
+    substantial_dependency: true
+  star_bands:
+    low: 200
+    established: 1000
+  maturity_days:
+    new_project: 90
+    established_project: 365
+    stale_activity_warning: 365
+  single_author_share_warning: 0.8
+security:
+  default_tier: T1
+  unknown_tier_escalation: true
+  require_exact_version_vulnerability_scan: true
+  block_active_exploitation: true
+  block_unremediated_critical_relevant_vulnerability: true
+  require_artifact_provenance_for_t3: true
+  baseline_checks_for_popular_repositories: true
+  scorecard_low_check_threshold: 3
+  scorecard_stale_days: 30
+  osv_detail_fetch_limit: 60
+  transitive_vulnerability_scan: true
+cache:
+  repository_metadata_ttl_hours: 24
+  releases_ttl_hours: 12
+  scorecard_ttl_hours: 168
+  package_metadata_ttl_hours: 12
+  vulnerability_ttl_hours: 1
+  kev_catalog_ttl_hours: 24
+  kev_max_staleness_hours: 72
+  provenance_ttl_hours: 24
+network:
+  timeout_seconds: 20
+  retries: 3
+  max_rate_limit_wait_seconds: 30
+  batch_concurrency: 3
+output:
+  schema_version: "1.1.0"
+  persist_external_decisions: true
+  report_directory: auto  # .claude/reuse-decisions if it exists, otherwise .reuse-decisions

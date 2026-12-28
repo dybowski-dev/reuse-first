@@ -1,0 +1,1 @@
+{ "extraPaths": ["skills/reuse-research/scripts"], "include": ["skills", "hooks", "evals", "tests"], "exclude": ["evals/fixture"], "pythonVersion": "3.12" }

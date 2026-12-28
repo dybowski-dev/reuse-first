@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/reuse-research/hooks/readonly_bash.py\" --only-agent reuse-researcher || if grep -q '\"agent_type\": *\"[^\"]*reuse-researcher\"'; then echo 'reuse-first: the read-only guard could not run (it needs Python 3.9 or newer as python3), so this call was blocked.' >&2; exit 2; fi"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/install_check.py\" || true",
+            "timeout": 20,
+            "statusMessage": "Checking packages"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/session_policy.py\""
+          }
+        ]
+      }
+    ]
+  }
+}
