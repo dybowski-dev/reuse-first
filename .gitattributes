@@ -1,0 +1,4 @@
+# Linux line endings everywhere: scripts with Windows line endings fail in Git Bash and WSL.
+* text=auto eol=lf
+*.gif binary
+*.png binary

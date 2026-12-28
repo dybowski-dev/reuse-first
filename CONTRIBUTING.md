@@ -2,6 +2,8 @@
 
 Bug reports and small fixes are welcome. For something larger, open an issue first.
 
+If you work with a coding agent, point it to [AGENTS.md](AGENTS.md).
+
 ## Tests
 
 You need [uv](https://docs.astral.sh/uv/). The tests don't use the network.
