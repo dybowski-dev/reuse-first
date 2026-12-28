@@ -4,7 +4,7 @@
 
 # reuse-first
 
-**Prevent agents from reinventing the wheel**
+### Prevent agents from reinventing the wheel
 
 Makes your coding agent check what already exists before it builds something new.
 
